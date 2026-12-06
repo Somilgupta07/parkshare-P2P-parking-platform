@@ -1,13 +1,19 @@
 import { Route, Routes } from 'react-router-dom';
 import Layout from './components/Layout.jsx';
 import ProtectedRoute from './components/ProtectedRoute.jsx';
+import BookingDetail from './pages/BookingDetail.jsx';
 import Home from './pages/Home.jsx';
+import ListingDetail from './pages/ListingDetail.jsx';
 import Login from './pages/Login.jsx';
+import MyBookings from './pages/MyBookings.jsx';
 import AdminBookings from './pages/admin/AdminBookings.jsx';
 import AdminDashboard from './pages/admin/AdminDashboard.jsx';
 import AdminLayout from './pages/admin/AdminLayout.jsx';
 import AdminListings from './pages/admin/AdminListings.jsx';
 import AdminUsers from './pages/admin/AdminUsers.jsx';
+import HostDashboard from './pages/host/HostDashboard.jsx';
+import HostListings from './pages/host/HostListings.jsx';
+import ListingForm from './pages/host/ListingForm.jsx';
 
 export default function App() {
   return (
@@ -15,8 +21,19 @@ export default function App() {
       <Route element={<Layout />}>
         <Route index element={<Home />} />
         <Route path="login" element={<Login />} />
+        <Route path="listings/:id" element={<ListingDetail />} />
 
-        {/* Teammates: add your pages here (wrap private ones in <ProtectedRoute roles={['host']} />) */}
+        <Route element={<ProtectedRoute />}>
+          <Route path="bookings" element={<MyBookings />} />
+          <Route path="bookings/:id" element={<BookingDetail />} />
+        </Route>
+
+        <Route element={<ProtectedRoute roles={['host']} />}>
+          <Route path="host" element={<HostDashboard />} />
+          <Route path="host/listings" element={<HostListings />} />
+          <Route path="host/listings/new" element={<ListingForm />} />
+          <Route path="host/listings/:id" element={<ListingForm />} />
+        </Route>
 
         <Route element={<ProtectedRoute roles={['admin']} />}>
           <Route path="admin" element={<AdminLayout />}>

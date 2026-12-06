@@ -19,6 +19,8 @@ export function errorHandler(err, req, res, next) { // eslint-disable-line no-un
     status = 409; code = 'BOOKING_OVERLAP'; message = 'Time slot already booked';
   } else if (err.code === '22P02') {
     status = 400; code = 'BAD_REQUEST'; message = 'Invalid identifier format';
+  } else if (err.name === 'MulterError') {
+    status = 400; code = 'UPLOAD_ERROR'; message = err.message;
   } else if (err.type === 'entity.parse.failed') {
     status = 400; code = 'BAD_JSON'; message = 'Malformed JSON body';
   }

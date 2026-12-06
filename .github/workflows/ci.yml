@@ -22,6 +22,8 @@ jobs:
       REDIS_URL: redis://localhost:6379
       JWT_ACCESS_SECRET: ci_secret_ci_secret_ci_secret_ci_secret
       OTP_SECRET: ci_otp_secret_123456
+      OTP_DEV_ECHO: 'true'
+      PORT: 4000
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -34,6 +36,12 @@ jobs:
         working-directory: server
       - run: npm test
         working-directory: server
+      - name: End-to-end smoke test
+        working-directory: server
+        run: |
+          node src/index.js &
+          for i in $(seq 1 30); do curl -sf http://localhost:4000/health && break || sleep 1; done
+          npm run smoke
 
   client:
     runs-on: ubuntu-latest

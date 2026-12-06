@@ -23,3 +23,15 @@ export const authenticate = asyncHandler(async (req, res, next) => {
 // authorize('host') or authorize('admin', 'host') - user needs at least one of the roles.
 export const authorize = (...roles) => (req, res, next) =>
   req.user?.roles?.some((r) => roles.includes(r)) ? next() : next(ApiError.forbidden('You do not have permission'));
+
+// Like authenticate, but anonymous requests pass through (req.user stays undefined).
+export const optionalAuthenticate = (req, res, next) => {
+  const [scheme, token] = (req.headers.authorization || '').split(' ');
+  if (scheme === 'Bearer' && token) {
+    try {
+      const p = verifyAccessToken(token);
+      req.user = { id: p.sub, roles: p.roles };
+    } catch { /* ignore invalid token on public routes */ }
+  }
+  next();
+};

@@ -11,6 +11,7 @@
     "seed": "npm --prefix server run seed",
     "test": "npm --prefix server test",
     "docker:up": "docker compose up --build",
-    "docker:down": "docker compose down"
+    "docker:down": "docker compose down",
+    "smoke": "npm --prefix server run smoke"
   }
 }

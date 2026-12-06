@@ -24,14 +24,20 @@ export function AuthProvider({ children }) {
     return data.data.user;
   }, []);
 
+  const becomeHost = useCallback(async () => {
+    const { data } = await api.post('/users/me/become-host');
+    setAccessToken(data.data.accessToken); // new token carries the host role
+    setUser(data.data.user);
+  }, []);
+
   const logout = useCallback(async () => {
     try { await api.post('/auth/logout'); } finally { setAccessToken(null); setUser(null); }
   }, []);
 
   const value = useMemo(() => ({
-    user, loading, requestOtp, verifyOtp, logout,
+    user, loading, requestOtp, verifyOtp, logout, becomeHost,
     hasRole: (...roles) => !!user?.roles?.some((r) => roles.includes(r)),
-  }), [user, loading, requestOtp, verifyOtp, logout]);
+  }), [user, loading, requestOtp, verifyOtp, logout, becomeHost]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

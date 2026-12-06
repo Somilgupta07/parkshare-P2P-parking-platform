@@ -1,6 +1,12 @@
 import { Router } from 'express';
 import adminRoutes from './modules/admin/admin.routes.js';
 import authRoutes from './modules/auth/auth.routes.js';
+import bookingRoutes from './modules/bookings/bookings.routes.js';
+import hostRoutes from './modules/host/host.routes.js';
+import listingsRoutes from './modules/listings/listings.routes.js';
+import paymentRoutes from './modules/payments/payments.routes.js';
+import searchRoutes from './modules/search/search.routes.js';
+import uploadRoutes from './modules/uploads/uploads.routes.js';
 import usersRoutes from './modules/users/users.routes.js';
 
 const router = Router();
@@ -8,10 +14,11 @@ const router = Router();
 router.use('/auth', authRoutes);
 router.use('/users', usersRoutes);
 router.use('/admin', adminRoutes);
-
-// Teammates: mount your module router here, e.g.
-// router.use('/listings', listingsRoutes);   // Person 2
-// router.use('/search', searchRoutes);       // Person 3
-// router.use('/bookings', bookingRoutes);    // Person 4
+router.use('/listings', listingsRoutes);
+router.use('/search', searchRoutes);
+router.use('/bookings', bookingRoutes);
+router.use('/payments', paymentRoutes);
+router.use('/host', hostRoutes);
+router.use('/uploads', uploadRoutes);
 
 export default router;

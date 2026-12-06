@@ -13,15 +13,19 @@ import { redis } from './config/redis.js';
 import { openapi } from './config/swagger.js';
 import { errorHandler, notFound } from './middleware/error.js';
 import { apiLimiter } from './middleware/rateLimit.js';
+import { webhookHandler } from './modules/payments/payments.routes.js';
+import { uploadDir } from './modules/uploads/uploads.routes.js';
 import routes from './routes.js';
 
 const app = express();
 app.set('trust proxy', 1);
 
-app.use(helmet({ contentSecurityPolicy: false }));
+app.use(helmet({ contentSecurityPolicy: false, crossOriginResourcePolicy: { policy: 'cross-origin' } }));
 app.use(cors({ origin: env.clientOrigins, credentials: true }));
 app.use(compression());
-app.use(express.json({ limit: '1mb' })); // Razorpay webhook (Person 4) needs a raw body route mounted BEFORE this line
+// Razorpay webhook needs the RAW body (signature is computed over raw bytes), so it is mounted BEFORE express.json()
+app.post('/api/v1/payments/webhook', express.raw({ type: '*/*', limit: '1mb' }), webhookHandler);
+app.use(express.json({ limit: '1mb' }));
 app.use(cookieParser());
 app.use(pinoHttp({
   logger,
@@ -35,6 +39,7 @@ app.get('/health', async (req, res) => {
   res.status(healthy ? 200 : 503).json({ status: healthy ? 'ok' : 'degraded', db: db.status, redis: cache.status });
 });
 
+app.use('/api/uploads', express.static(uploadDir, { maxAge: '7d' }));
 app.use('/api/docs', swaggerUi.serve, swaggerUi.setup(openapi));
 app.use('/api', apiLimiter);
 app.use('/api/v1', routes);
