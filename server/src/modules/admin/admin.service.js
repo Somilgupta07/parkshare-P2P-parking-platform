@@ -2,6 +2,7 @@ import { query, withTransaction } from '../../config/db.js';
 import { redis } from '../../config/redis.js';
 import { ApiError } from '../../utils/ApiError.js';
 import { pageMeta, paginate } from '../../utils/pagination.js';
+import { notifyUser } from '../../utils/notify.js';
 import { revokeAllForUser } from '../auth/auth.service.js';
 
 // Builds "WHERE a = $1 AND b = $2" from [sql-with-?, value] pairs.
@@ -96,3 +97,31 @@ export const listBookings = ({ status, ...pg }) =>
     [['b.status = ?', status]],
     pg, 'b.created_at DESC',
   );
+
+export const listPayouts = ({ status, ...pg }) =>
+  paged(
+    `SELECT po.id, po.amount, po.status, po.reference, po.paid_at AS "paidAt", po.created_at AS "createdAt",
+            u.name AS "hostName", u.phone AS "hostPhone", l.title AS "listingTitle", b.end_ts AS "endTs"`,
+    'FROM payouts po JOIN users u ON u.id = po.host_id JOIN bookings b ON b.id = po.booking_id JOIN listings l ON l.id = b.listing_id',
+    [['po.status = ?', status]],
+    pg, 'po.created_at DESC',
+  );
+
+const NEXT = { pending: ['processing', 'paid', 'failed'], processing: ['paid', 'failed'], failed: [], paid: [] };
+
+// Admin records that money was transferred to the host (bank/UPI transfer done outside the app).
+export async function setPayoutStatus(adminId, payoutId, { status, reference }) {
+  const result = await withTransaction(async (client) => {
+    const { rows: [po] } = await client.query('SELECT * FROM payouts WHERE id = $1 FOR UPDATE', [payoutId]);
+    if (!po) throw ApiError.notFound('Payout not found');
+    if (!NEXT[po.status].includes(status)) throw ApiError.badRequest(`Cannot change a ${po.status} payout to ${status}`);
+    const { rows: [u] } = await client.query(
+      `UPDATE payouts SET status = $2, reference = COALESCE($3, reference), paid_at = CASE WHEN $2 = 'paid' THEN now() ELSE paid_at END
+       WHERE id = $1 RETURNING id, host_id AS "hostId", amount, status, reference, paid_at AS "paidAt"`,
+      [payoutId, status, reference ?? null]);
+    await audit(client, adminId, `payout.${status}`, 'payout', payoutId, { reference });
+    return u;
+  });
+  if (status === 'paid') notifyUser(result.hostId, `ParkShare: payout of Rs ${result.amount} has been sent to you.`);
+  return result;
+}

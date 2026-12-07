@@ -42,4 +42,13 @@ router.get('/bookings', validate({ query: z.object({
   status: z.enum(['PENDING', 'CONFIRMED', 'CHECKED_IN', 'COMPLETED', 'CANCELLED', 'EXPIRED']).optional(),
 }) }), asyncHandler(async (req, res) => okPaged(res, await admin.listBookings(req.query))));
 
+router.get('/payouts', validate({ query: z.object({
+  ...paginationSchema, status: z.enum(['pending', 'processing', 'paid', 'failed']).optional(),
+}) }), asyncHandler(async (req, res) => okPaged(res, await admin.listPayouts(req.query))));
+
+router.patch('/payouts/:id', validate({
+  params: idParam,
+  body: z.object({ status: z.enum(['processing', 'paid', 'failed']), reference: z.string().trim().max(100).optional() }),
+}), asyncHandler(async (req, res) => ok(res, await admin.setPayoutStatus(req.user.id, req.params.id, req.body))));
+
 export default router;

@@ -8,6 +8,7 @@ export default function AdminLayout() {
         <NavLink to="/admin/users">Users</NavLink>
         <NavLink to="/admin/listings">Listings</NavLink>
         <NavLink to="/admin/bookings">Bookings</NavLink>
+        <NavLink to="/admin/payouts">Payouts</NavLink>
       </div>
       <Outlet />
     </>

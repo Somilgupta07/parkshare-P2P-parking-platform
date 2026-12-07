@@ -21,6 +21,11 @@ router.get('/bookings', validate({ query: z.object({
   res.json({ success: true, data: items, meta });
 }));
 
+router.get('/payouts', validate({ query: z.object(paginationSchema) }), asyncHandler(async (req, res) => {
+  const { items, meta } = await host.listPayouts(req.user.id, req.query);
+  res.json({ success: true, data: items, meta });
+}));
+
 router.post('/checkin', validate({ body: checkinSchema }), asyncHandler(async (req, res) => ok(res, await bookings.checkIn(req.user, req.body.token))));
 router.post('/bookings/:id/complete', validate({ params: idParam }), asyncHandler(async (req, res) => ok(res, await bookings.completeBooking(req.user, req.params.id))));
 

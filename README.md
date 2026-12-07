@@ -48,8 +48,12 @@ ParkShare is a two-sided marketplace, like "Airbnb for parking". **Hosts** list 
 | Cancellation with refund policy (full refund 2+ hours before start) | Done |
 | Reviews and ratings | Done |
 | Host dashboard: earnings, upcoming bookings, payouts ledger | Done |
-| SMS notifications (console provider until you add MSG91/Twilio) | Done (stub) |
-| Actual money transfer to hosts (Razorpay Route), monthly passes, web push, mobile app | Planned |
+| SMS: OTP and booking notifications through Twilio (or console logging in dev) | Done |
+| Photo storage on Cloudinary (or local disk in dev) | Done |
+| Camera QR scanner for host check-in (plus manual code entry) | Done |
+| Host payouts ledger; admin marks payouts paid with a bank/UPI reference | Done |
+| Deployment configs (Render + Vercel), production admin script, architecture docs, manual test cases | Done |
+| Automatic bank transfers to hosts (Razorpay Route), monthly passes, web push, mobile app | Planned |
 
 ## 2. Tech stack
 
@@ -61,8 +65,9 @@ ParkShare is a two-sided marketplace, like "Airbnb for parking". **Hosts** list 
 | Cache and jobs | Redis 7 (OTP storage, search cache, job lock, blocked-user flags) |
 | Payments | Razorpay (Checkout + webhook + refunds), built-in test mode |
 | Maps | Leaflet + OpenStreetMap (no API key needed) |
-| Files | Local disk uploads (swap for Cloudinary / S3 in production) |
-| DevOps | Docker Compose, GitHub Actions |
+| Files | Cloudinary in production, local disk in development |
+| SMS | Twilio |
+| DevOps | Docker Compose, GitHub Actions, Render + Vercel |
 
 ## 3. Architecture
 
@@ -169,6 +174,10 @@ Defined in `server/.env` (copy from `server/.env.example`). The server validates
 | `RAZORPAY_WEBHOOK_SECRET` | empty | Secret you set on the Razorpay webhook (required for the webhook) |
 | `COMMISSION_PERCENT` | `12` | Platform commission taken from each booking |
 | `TIMEZONE` | `Asia/Kolkata` | Timezone used to evaluate hosts' opening hours |
+| `TRUST_PROXY` | `1` | Reverse proxies in front of the API (`2` when Vercel proxies `/api` to Render) |
+| `SMS_PROVIDER` | `console` | `console` logs the OTP; `twilio` sends real SMS and needs the three values below |
+| `TWILIO_ACCOUNT_SID` / `TWILIO_AUTH_TOKEN` / `TWILIO_FROM` | empty | Twilio credentials and sender number |
+| `CLOUDINARY_CLOUD_NAME` / `CLOUDINARY_API_KEY` / `CLOUDINARY_API_SECRET` | empty | Set all three to store photos on Cloudinary instead of local disk |
 
 Client (`client/.env`): `VITE_API_URL` is empty in development (Vite proxies `/api`). In production set it to the API URL, for example `https://api.example.com/api/v1`.
 
@@ -187,12 +196,18 @@ parkshare/
 ├── docker-compose.yml
 ├── package.json                 root scripts
 ├── .github/workflows/ci.yml     CI: migrate, seed, test, build client
-├── docs/GITHUB_SETUP.md         how to push this project to GitHub
+├── render.yaml                  optional Render blueprint
+├── docs/
+│   ├── ARCHITECTURE.md          HLD, ER diagram, flows, design decisions
+│   ├── DEPLOYMENT.md            Render + Vercel + Neon + Upstash guide
+│   ├── TEST_CASES.md            39 manual test cases
+│   ├── SUBMISSION_CHECKLIST.md  checklist, demo script, viva answers
+│   └── GITHUB_SETUP.md          how to push this project to GitHub
 ├── server/
 │   ├── Dockerfile
 │   ├── .env.example
 │   ├── test/                    unit tests (pricing, availability, crypto)
-│   ├── scripts/smoke.mjs        end-to-end API smoke test
+│   ├── scripts/smoke.mjs        end-to-end API smoke test (also runs in CI)
 │   ├── uploads/                 uploaded photos (git-ignored)
 │   └── src/
 │       ├── index.js             server start and graceful shutdown
@@ -201,7 +216,7 @@ parkshare/
 │       ├── config/              env, db, redis, logger, swagger
 │       ├── middleware/          auth, validate, rateLimit, error
 │       ├── utils/               ApiError, asyncHandler, crypto, tokens, sms, pagination
-│       ├── db/                  migrate.js, seed.js, migrations/*.sql
+│       ├── db/                  migrate.js, seed.js, make-admin.js, migrations/*.sql
 │       └── modules/
 │           ├── auth/            OTP, login, refresh, logout
 │           ├── users/           profile, become host
@@ -242,6 +257,8 @@ Base URL: `/api/v1`. Full interactive docs: `/api/docs`.
 | GET | `/admin/listings` | Admin | List listings by status |
 | PATCH | `/admin/listings/:id/status` | Admin | Approve or reject (reason required to reject) |
 | GET | `/admin/bookings` | Admin | List bookings |
+| GET | `/admin/payouts` | Admin | Host payouts ledger |
+| PATCH | `/admin/payouts/:id` | Admin | Mark a payout processing / paid / failed with a reference |
 | POST | `/listings` | Host | Create listing (starts as `pending`) |
 | GET | `/listings/mine` | Host | My listings |
 | GET / PATCH | `/listings/:id` | Public / Owner | Detail (approved only) / edit |
@@ -258,6 +275,7 @@ Base URL: `/api/v1`. Full interactive docs: `/api/docs`.
 | POST | `/payments/mock-pay` | Seeker | **Test mode only**: mark a booking as paid |
 | POST | `/payments/webhook` | Razorpay | `payment.captured` webhook (signature verified) |
 | GET | `/host/dashboard`, `/host/bookings` | Host | Earnings, counts, upcoming bookings |
+| GET | `/host/payouts` | Host | My payouts and their status |
 | POST | `/host/checkin` | Host | Check a guest in with the QR code |
 | POST | `/host/bookings/:id/complete` | Host | Mark a checked-in booking completed |
 | GET | `/health` | Public | DB and Redis status |
@@ -354,12 +372,12 @@ npm run smoke
 2. Put them in `server/.env` (`RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`). The test-mode button disappears automatically.
 3. In the Razorpay dashboard add a webhook: URL `https://<your-api>/api/v1/payments/webhook`, event **payment.captured**, and a secret. Put the same secret in `RAZORPAY_WEBHOOK_SECRET`.
 4. Pay with a Razorpay test card/UPI and check the booking turns *CONFIRMED*. Confirmation happens through both the browser callback and the webhook, and it is idempotent.
-5. Payouts are recorded in the `payouts` table (booking amount minus commission). Transferring the money to hosts (for example with Razorpay Route) is not automated yet.
+5. Payouts are recorded in the `payouts` table (booking amount minus commission). An admin transfers the money to the host (UPI/bank) and marks the payout **paid** with a reference in **Admin > Payouts**; the host sees it on their dashboard. Automatic transfers (for example Razorpay Route) can be added later.
 
 ## 13. Testing
 
 ```bash
-npm test         # unit tests (pricing, availability rules, crypto, pagination)
+npm test         # unit tests (pricing, availability rules, input schemas, crypto, pagination)
 npm run smoke    # end-to-end API flow against a running server
 ```
 
@@ -367,24 +385,26 @@ Runs the server unit tests with Node's built-in test runner. CI also applies mig
 
 ## 14. Deployment
 
-Suggested low-cost setup:
+Full step-by-step guide: [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md). Suggested free setup:
 
 | Part | Where |
 |---|---|
-| Client | Vercel or Netlify (set `VITE_API_URL`) |
-| API | Render, Railway or a VPS (use `server/Dockerfile`) |
-| Database | Managed PostgreSQL with PostGIS (Neon, Supabase, Railway, AWS RDS) |
-| Redis | Upstash, Railway or Redis Cloud |
+| Website | Vercel (`client/vercel.json` forwards `/api` to the API) |
+| API | Render (`render.yaml` blueprint or manual setup) |
+| Database | Neon or Supabase (PostgreSQL with PostGIS) |
+| Redis | Upstash or Render Key Value |
+| Photos | Cloudinary |
+| SMS | Twilio |
 
 Production checklist:
 
-- [ ] `NODE_ENV=production`, strong `JWT_ACCESS_SECRET` and `OTP_SECRET`, `OTP_DEV_ECHO=false`
-- [ ] Real SMS provider implemented in `server/src/utils/sms.js`
-- [ ] `CLIENT_URL` set to the real frontend; `COOKIE_SAMESITE=none` if on different domains
-- [ ] Change or remove the demo users and `ADMIN_PHONE`
-- [ ] Run `npm run migrate` on the production database
-- [ ] HTTPS everywhere and daily database backups
-- [ ] Use a Redis store for rate limiting if you run more than one API instance
+- [ ] `NODE_ENV=production`, strong `JWT_ACCESS_SECRET` and `OTP_SECRET` (OTP echo is always off in production)
+- [ ] `SMS_PROVIDER=twilio` with credentials (or read OTPs from the logs for a demo)
+- [ ] `CLIENT_URL` set to the real website; `TRUST_PROXY` matches your proxy layers
+- [ ] Do **not** run the demo seed. Create your admin with `npm run make-admin -- +91XXXXXXXXXX`
+- [ ] Cloudinary configured (Render's disk is not permanent)
+- [ ] Razorpay live keys and webhook configured
+- [ ] HTTPS everywhere and database backups
 
 ## 15. Troubleshooting
 
@@ -392,7 +412,8 @@ Production checklist:
 |---|---|
 | `Invalid environment variables` on server start | Check `server/.env` against the table in section 5 |
 | `extension "postgis" is not available` | Use the `postgis/postgis` image or install PostGIS, not plain PostgreSQL |
-| Photos do not show after upload | Uploads are served from `/api/uploads`. In production set `VITE_API_URL` so the client builds the right URL, and use persistent storage (or Cloudinary) |
+| Photos do not show after upload | Locally they are served from `/api/uploads`. In production use Cloudinary (Render's disk is wiped on deploy) |
+| Camera scanner does not open | Browsers allow the camera only on HTTPS or localhost, and you must allow camera access. You can always type the code |
 | `Slot already booked` (409) | Expected: that time overlaps another active booking. Choose another time |
 | `ECONNREFUSED` to Postgres or Redis | Start them (`docker compose up db redis -d`) and check `DATABASE_URL` and `REDIS_URL` |
 | Login works but you are logged out on refresh | Frontend and API on different domains: set `COOKIE_SAMESITE=none`, use HTTPS, and set `CLIENT_URL` correctly |
@@ -407,9 +428,10 @@ Production checklist:
 - [x] Map search with PostGIS and Redis caching
 - [x] Booking engine with slot hold, Razorpay payments and webhook, QR check-in
 - [x] Reviews, SMS notification hooks, payout ledger
-- [ ] Real SMS provider, automatic host payouts (Razorpay Route), image storage on Cloudinary/S3
-- [ ] Booking more than one vehicle per listing (capacity above 1), monthly passes
-- [ ] Web push notifications, camera QR scanner, mobile app (reusing the same API)
+- [x] Twilio SMS, Cloudinary photos, camera QR scanner, payouts ledger with admin marking, deployment guide
+- [ ] Automatic host transfers (Razorpay Route) and KYC for hosts
+- [ ] Several vehicles per listing (capacity above 1), monthly passes
+- [ ] Web push notifications, mobile app (reusing the same API)
 
 ## License
 

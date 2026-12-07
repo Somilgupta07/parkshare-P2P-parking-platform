@@ -82,3 +82,10 @@ Object.assign(openapi.paths, {
   '/host/checkin': { post: { tags: ['Host'], summary: 'Check a seeker in by QR token (opens 15 min before start)', security: secured, requestBody: body({ token: { type: 'string' } }), responses: { 200: ok } } },
   '/host/bookings/{id}/complete': { post: { tags: ['Host'], summary: 'Mark a checked-in booking completed', security: secured, parameters: [lid], responses: { 200: ok } } },
 });
+
+Object.assign(openapi.paths, {
+  '/admin/payouts': { get: { tags: ['Admin'], summary: 'Host payouts ledger', security: secured, parameters: [...page, q('status', { enum: ['pending', 'processing', 'paid', 'failed'] })], responses: { 200: ok } } },
+  '/admin/payouts/{id}': { patch: { tags: ['Admin'], summary: 'Mark a payout processing / paid / failed (after you transferred the money)', security: secured, parameters: [lid],
+    requestBody: body({ status: { type: 'string', enum: ['processing', 'paid', 'failed'] }, reference: { type: 'string', description: 'UPI / bank transfer reference' } }, ['status']), responses: { 200: ok } } },
+  '/host/payouts': { get: { tags: ['Host'], summary: 'My payouts', security: secured, parameters: [...page], responses: { 200: ok } } },
+});

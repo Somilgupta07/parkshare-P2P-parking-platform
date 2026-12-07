@@ -9,6 +9,7 @@ import MyBookings from './pages/MyBookings.jsx';
 import AdminBookings from './pages/admin/AdminBookings.jsx';
 import AdminDashboard from './pages/admin/AdminDashboard.jsx';
 import AdminLayout from './pages/admin/AdminLayout.jsx';
+import AdminPayouts from './pages/admin/AdminPayouts.jsx';
 import AdminListings from './pages/admin/AdminListings.jsx';
 import AdminUsers from './pages/admin/AdminUsers.jsx';
 import HostDashboard from './pages/host/HostDashboard.jsx';
@@ -41,6 +42,7 @@ export default function App() {
             <Route path="users" element={<AdminUsers />} />
             <Route path="listings" element={<AdminListings />} />
             <Route path="bookings" element={<AdminBookings />} />
+            <Route path="payouts" element={<AdminPayouts />} />
           </Route>
         </Route>
 

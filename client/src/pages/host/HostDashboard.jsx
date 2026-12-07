@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api, errMsg } from '../../api/client.js';
+import QrScanner from '../../components/QrScanner.jsx';
 import { Badge } from '../../components/Table.jsx';
 import { dt, money } from '../../lib.js';
 
@@ -8,21 +9,23 @@ const Stat = ({ label, value }) => <div className="card stat"><div className="mu
 
 export default function HostDashboard() {
   const [d, setD] = useState(null);
+  const [payouts, setPayouts] = useState([]);
   const [token, setToken] = useState('');
   const [msg, setMsg] = useState({ type: '', text: '' });
   const [error, setError] = useState('');
 
   const load = useCallback(() => api.get('/host/dashboard').then((r) => setD(r.data.data)).catch((e) => setError(errMsg(e))), []);
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => { load(); api.get('/host/payouts').then((r) => setPayouts(r.data.data)).catch(() => {}); }, [load]);
 
-  const checkIn = async (e) => {
-    e.preventDefault(); setMsg({ type: '', text: '' });
+  const doCheckIn = async (value) => {
+    setMsg({ type: '', text: '' });
     try {
-      const { data } = await api.post('/host/checkin', { token: token.trim() });
+      const { data } = await api.post('/host/checkin', { token: value.trim() });
       setMsg({ type: 'ok', text: `Checked in: ${data.data.seeker.name || 'guest'} at ${data.data.listing.title}` });
       setToken(''); load();
     } catch (err) { setMsg({ type: 'error', text: errMsg(err) }); }
   };
+  const checkIn = (e) => { e.preventDefault(); doCheckIn(token); };
   const complete = async (id) => { try { await api.post(`/host/bookings/${id}/complete`); load(); } catch (err) { alert(errMsg(err)); } };
 
   if (error) return <p className="error">{error}</p>;
@@ -48,6 +51,7 @@ export default function HostDashboard() {
           <input placeholder="Booking code" value={token} onChange={(e) => setToken(e.target.value)} required />
           <button className="btn">Check in</button>
         </form>
+        <QrScanner onScan={(t) => { setToken(t); doCheckIn(t); }} />
         {msg.text && <p className={msg.type}>{msg.text}</p>}
       </div>
 
@@ -63,6 +67,17 @@ export default function HostDashboard() {
         </tbody>
       </table>
       {!d.upcoming.length && <p className="muted">No upcoming bookings.</p>}
+
+      <h3>Payouts</h3>
+      <table>
+        <thead><tr><th>Date</th><th>Listing</th><th>Amount</th><th>Status</th><th>Reference</th></tr></thead>
+        <tbody>
+          {payouts.map((p) => (
+            <tr key={p.id}><td>{dt(p.createdAt)}</td><td>{p.title}</td><td>{money(p.amount)}</td><td><Badge value={p.status} /></td><td>{p.reference || '-'}</td></tr>
+          ))}
+        </tbody>
+      </table>
+      {!payouts.length && <p className="muted">Payouts appear here after guests pay. The platform transfers them to you and adds the reference.</p>}
     </>
   );
 }

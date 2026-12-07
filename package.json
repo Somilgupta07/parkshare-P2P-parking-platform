@@ -12,6 +12,7 @@
     "test": "npm --prefix server test",
     "docker:up": "docker compose up --build",
     "docker:down": "docker compose down",
-    "smoke": "npm --prefix server run smoke"
+    "smoke": "npm --prefix server run smoke",
+    "make-admin": "npm --prefix server run make-admin --"
   }
 }

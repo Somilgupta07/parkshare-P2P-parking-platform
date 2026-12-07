@@ -18,7 +18,7 @@ import { uploadDir } from './modules/uploads/uploads.routes.js';
 import routes from './routes.js';
 
 const app = express();
-app.set('trust proxy', 1);
+app.set('trust proxy', env.TRUST_PROXY); // 1 = one proxy in front (Render). Use 2 when Vercel rewrites /api to Render
 
 app.use(helmet({ contentSecurityPolicy: false, crossOriginResourcePolicy: { policy: 'cross-origin' } }));
 app.use(cors({ origin: env.clientOrigins, credentials: true }));

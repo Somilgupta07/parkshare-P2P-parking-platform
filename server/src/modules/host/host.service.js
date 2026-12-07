@@ -34,3 +34,14 @@ export async function listBookings(hostId, { status, ...pg }) {
   ]);
   return { items: rows, meta: pageMeta(n, pg) };
 }
+
+export async function listPayouts(hostId, pg) {
+  const { limit, offset } = paginate(pg);
+  const [{ rows: [{ n }] }, { rows }] = await Promise.all([
+    query('SELECT count(*)::int AS n FROM payouts WHERE host_id = $1', [hostId]),
+    query(`SELECT po.id, po.amount, po.status, po.reference, po.paid_at AS "paidAt", po.created_at AS "createdAt", l.title
+           FROM payouts po JOIN bookings b ON b.id = po.booking_id JOIN listings l ON l.id = b.listing_id
+           WHERE po.host_id = $1 ORDER BY po.created_at DESC LIMIT $2 OFFSET $3`, [hostId, limit, offset]),
+  ]);
+  return { items: rows, meta: pageMeta(n, pg) };
+}

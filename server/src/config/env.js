@@ -21,6 +21,13 @@ const schema = z.object({
   RAZORPAY_WEBHOOK_SECRET: z.string().optional(),
   COMMISSION_PERCENT: z.coerce.number().min(0).max(50).default(12),
   TIMEZONE: z.string().default('Asia/Kolkata'),
+  TRUST_PROXY: z.coerce.number().int().min(0).default(1),
+  TWILIO_ACCOUNT_SID: z.string().optional(),
+  TWILIO_AUTH_TOKEN: z.string().optional(),
+  TWILIO_FROM: z.string().optional(),
+  CLOUDINARY_CLOUD_NAME: z.string().optional(),
+  CLOUDINARY_API_KEY: z.string().optional(),
+  CLOUDINARY_API_SECRET: z.string().optional(),
 });
 
 const parsed = schema.safeParse(process.env);
@@ -30,9 +37,15 @@ if (!parsed.success) {
 }
 
 const isProd = parsed.data.NODE_ENV === 'production';
+const d = parsed.data;
+if (d.SMS_PROVIDER === 'twilio' && !(d.TWILIO_ACCOUNT_SID && d.TWILIO_AUTH_TOKEN && d.TWILIO_FROM)) {
+  console.error('SMS_PROVIDER=twilio needs TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN and TWILIO_FROM');
+  process.exit(1);
+}
 export const env = {
   ...parsed.data,
   isProd,
+  cloudinaryEnabled: Boolean(parsed.data.CLOUDINARY_CLOUD_NAME && parsed.data.CLOUDINARY_API_KEY && parsed.data.CLOUDINARY_API_SECRET),
   razorpayEnabled: Boolean(parsed.data.RAZORPAY_KEY_ID && parsed.data.RAZORPAY_KEY_SECRET),
   otpDevEcho: !isProd && parsed.data.OTP_DEV_ECHO === 'true',
   clientOrigins: parsed.data.CLIENT_URL.split(',').map((s) => s.trim()),

@@ -83,6 +83,14 @@ try {
   const dash = await call('GET', '/host/dashboard', host.token);
   assert.ok(dash.earnings.total >= 88); step(`host dashboard shows earnings (Rs ${dash.earnings.total})`);
 
+  const payouts = await call('GET', '/admin/payouts?status=pending', admin.token);
+  const mine = payouts.find((p) => p.listingTitle === title);
+  assert.ok(mine && mine.amount === 88); step('admin sees the pending host payout (Rs 100 minus 12% commission)');
+  const paidOut = await call('PATCH', `/admin/payouts/${mine.id}`, admin.token, { status: 'paid', reference: 'SMOKE-UTR-1' });
+  assert.equal(paidOut.status, 'paid');
+  const hostPayouts = await call('GET', '/host/payouts', host.token);
+  assert.ok(hostPayouts.some((p) => p.id === mine.id && p.status === 'paid')); step('admin marked the payout paid, host sees it');
+
   const stats = await call('GET', '/admin/stats', admin.token);
   assert.ok(stats.bookings.COMPLETED >= 1); step('admin stats count the completed booking');
 

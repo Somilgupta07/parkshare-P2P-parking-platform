@@ -1,6 +1,7 @@
 import { query } from '../../config/db.js';
 import { redis } from '../../config/redis.js';
 import { env } from '../../config/env.js';
+import { logger } from '../../config/logger.js';
 import { ApiError } from '../../utils/ApiError.js';
 import { hmac, randomOtp, randomToken, safeEqual, sha256 } from '../../utils/crypto.js';
 import { sendSms } from '../../utils/sms.js';
@@ -28,7 +29,13 @@ export async function requestOtp(phone) {
   await redis.set(K.otp(phone), hmac(env.OTP_SECRET, `${phone}:${otp}`), 'EX', env.OTP_TTL_SECONDS);
   await redis.del(K.attempts(phone));
   await redis.set(K.cooldown(phone), '1', 'EX', 60);
-  await sendSms(phone, `Your ParkShare OTP is ${otp}. It is valid for ${Math.floor(env.OTP_TTL_SECONDS / 60)} minutes.`);
+  try {
+    await sendSms(phone, `Your ParkShare OTP is ${otp}. It is valid for ${Math.floor(env.OTP_TTL_SECONDS / 60)} minutes.`);
+  } catch (err) {
+    logger.error({ err }, 'OTP SMS failed');
+    await redis.del(K.otp(phone), K.cooldown(phone));
+    throw new ApiError(502, 'Could not send the OTP SMS. Please try again', 'SMS_FAILED');
+  }
 
   return { expiresIn: env.OTP_TTL_SECONDS, ...(env.otpDevEcho && { devOtp: otp }) };
 }
