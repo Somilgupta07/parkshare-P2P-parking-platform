@@ -20,8 +20,8 @@ table { width:100%; border-collapse:collapse; background:#fff; border:1px solid 
 th, td { text-align:left; padding:10px 12px; border-bottom:1px solid var(--line); } th { background:#f1f5f9; color:var(--muted); font-weight:600; }
 .actions { display:flex; gap:6px; } .pager { display:flex; gap:12px; align-items:center; justify-content:center; margin-top:12px; }
 .badge { padding:2px 8px; border-radius:999px; font-size:12px; background:#e2e8f0; }
-.badge.active, .badge.approved, .badge.confirmed, .badge.completed { background:#ccfbf1; color:#0f766e; }
-.badge.blocked, .badge.rejected, .badge.cancelled { background:#fee2e2; color:#b91c1c; }
+.badge.verified, .badge.active, .badge.approved, .badge.confirmed, .badge.completed { background:#ccfbf1; color:#0f766e; }
+.badge.unverified, .badge.blocked, .badge.rejected, .badge.cancelled { background:#fee2e2; color:#b91c1c; }
 .badge.pending { background:#fef3c7; color:#b45309; }
 
 /* ---- marketplace ---- */

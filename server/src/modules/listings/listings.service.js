@@ -18,6 +18,10 @@ async function loadOwned(id, user) {
 }
 
 export async function create(hostId, b) {
+  const { rows: [h] } = await query('SELECT kyc_status FROM users WHERE id = $1', [hostId]);
+  if (!['pending', 'verified'].includes(h?.kyc_status)) {
+    throw new ApiError(403, 'Submit your ID proof before listing a parking space', 'KYC_REQUIRED');
+  }
   const { rows: [row] } = await query(
     `INSERT INTO listings (host_id, title, description, address, location, price_hour, price_day, price_month, amenities, vehicle_types, photos)
      VALUES ($1,$2,$3,$4,ST_SetSRID(ST_MakePoint($5::float8,$6::float8),4326)::geography,$7,$8,$9,$10,$11,$12) RETURNING id`,

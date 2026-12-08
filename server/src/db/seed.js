@@ -26,6 +26,7 @@ async function run() {
   await upsertUser(env.ADMIN_PHONE, 'Admin', ['admin']);
   const host = await upsertUser('+919000000001', 'Demo Host', ['host', 'seeker']);
   await upsertUser('+919000000002', 'Demo Seeker', ['seeker']);
+  await pool.query(`UPDATE users SET kyc_status = 'verified' WHERE phone = '+919000000001'`); // demo host skips the ID step
 
   await addListing(host, { title: 'Covered spot near Connaught Place', description: 'Safe covered parking, 2 min walk to metro.',
     address: 'Connaught Place, New Delhi', lat: 28.6315, lng: 77.2167, hour: 40, day: 300, amenities: ['CCTV', 'Covered'], status: 'approved' });

@@ -8,6 +8,7 @@ import Login from './pages/Login.jsx';
 import MyBookings from './pages/MyBookings.jsx';
 import AdminBookings from './pages/admin/AdminBookings.jsx';
 import AdminDashboard from './pages/admin/AdminDashboard.jsx';
+import AdminKyc from './pages/admin/AdminKyc.jsx';
 import AdminLayout from './pages/admin/AdminLayout.jsx';
 import AdminPayouts from './pages/admin/AdminPayouts.jsx';
 import AdminListings from './pages/admin/AdminListings.jsx';
@@ -15,6 +16,7 @@ import AdminUsers from './pages/admin/AdminUsers.jsx';
 import HostDashboard from './pages/host/HostDashboard.jsx';
 import HostListings from './pages/host/HostListings.jsx';
 import ListingForm from './pages/host/ListingForm.jsx';
+import Verify from './pages/host/Verify.jsx';
 
 export default function App() {
   return (
@@ -31,6 +33,7 @@ export default function App() {
 
         <Route element={<ProtectedRoute roles={['host']} />}>
           <Route path="host" element={<HostDashboard />} />
+          <Route path="host/verify" element={<Verify />} />
           <Route path="host/listings" element={<HostListings />} />
           <Route path="host/listings/new" element={<ListingForm />} />
           <Route path="host/listings/:id" element={<ListingForm />} />
@@ -42,6 +45,7 @@ export default function App() {
             <Route path="users" element={<AdminUsers />} />
             <Route path="listings" element={<AdminListings />} />
             <Route path="bookings" element={<AdminBookings />} />
+            <Route path="kyc" element={<AdminKyc />} />
             <Route path="payouts" element={<AdminPayouts />} />
           </Route>
         </Route>

@@ -43,3 +43,14 @@ Accounts (after `npm run seed`): admin `+919999999999`, host `+919000000001`, se
 | 37 | Health | Open `/health` | `{"status":"ok"}` |
 | 38 | Automation | `npm run smoke` | ALL CHECKS PASSED |
 | 39 | Automation | `npm test` | All tests pass |
+| 40 | ID proof | New host (becomes host) tries Add parking space | Blocked with "ID proof required" and a link to Verify |
+| 41 | ID proof | Submit a PAN with a photo | Status pending; banner on the host dashboard |
+| 42 | ID proof | Upload a text file renamed to `.png` | Rejected: file must be a JPG, PNG, WebP or PDF |
+| 43 | ID proof | Enter a full 12 digit number in "last 4" | Validation error |
+| 44 | ID proof | Submit again while pending | "already under review" |
+| 45 | Admin | Open ID checks, View document | Document opens in a new tab (admin only) |
+| 46 | Admin | Try to approve a listing of an unverified host | Approve button disabled; API returns 400 |
+| 47 | Admin | Approve the ID, then approve the listing | Host verified; listing goes live |
+| 48 | Admin | Reject an ID without a reason | Blocked; reason required |
+| 49 | ID proof | After a rejection, host uploads again | New submission is pending again |
+| 50 | Security | Seeker or host calls `/admin/kyc/:id/document` | 403 |

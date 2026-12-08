@@ -10,12 +10,13 @@ const Stat = ({ label, value }) => <div className="card stat"><div className="mu
 export default function HostDashboard() {
   const [d, setD] = useState(null);
   const [payouts, setPayouts] = useState([]);
+  const [kyc, setKyc] = useState(null);
   const [token, setToken] = useState('');
   const [msg, setMsg] = useState({ type: '', text: '' });
   const [error, setError] = useState('');
 
   const load = useCallback(() => api.get('/host/dashboard').then((r) => setD(r.data.data)).catch((e) => setError(errMsg(e))), []);
-  useEffect(() => { load(); api.get('/host/payouts').then((r) => setPayouts(r.data.data)).catch(() => {}); }, [load]);
+  useEffect(() => { load(); api.get('/host/payouts').then((r) => setPayouts(r.data.data)).catch(() => {}); api.get('/kyc/me').then((r) => setKyc(r.data.data)).catch(() => {}); }, [load]);
 
   const doCheckIn = async (value) => {
     setMsg({ type: '', text: '' });
@@ -34,7 +35,13 @@ export default function HostDashboard() {
 
   return (
     <>
-      <div className="tabs"><Link to="/host/listings">My listings</Link><Link to="/host/listings/new">+ Add parking space</Link></div>
+      {kyc && kyc.status !== 'verified' && (
+        <div className="card box">
+          {kyc.status === 'pending' ? <p>Your ID is under review. Listings go live after an admin verifies it.</p>
+            : <p className="error">{kyc.status === 'rejected' ? `Your ID was rejected: ${kyc.submission?.rejectionReason}. ` : ''}Submit your ID proof to publish parking spaces. <Link to="/host/verify">Verify now</Link></p>}
+        </div>
+      )}
+      <div className="tabs"><Link to="/host/verify">ID verification</Link><Link to="/host/listings">My listings</Link><Link to="/host/listings/new">+ Add parking space</Link></div>
       <div className="grid">
         <Stat label="Total earnings" value={money(d.earnings.total)} />
         <Stat label="Pending payout" value={money(d.earnings.pending)} />

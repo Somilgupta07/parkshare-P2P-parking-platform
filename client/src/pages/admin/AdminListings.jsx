@@ -34,10 +34,10 @@ export default function AdminListings() {
         <tbody>
           {rows.map((l) => (
             <tr key={l.id}>
-              <td>{l.title}</td><td>{l.hostName || l.hostPhone}</td><td>{l.address}</td><td>Rs {l.priceHour ?? '-'}</td>
+              <td>{l.title}</td><td>{l.hostName || l.hostPhone}<div className="small"><Badge value={l.hostKyc === 'verified' ? 'verified' : 'unverified'} /></div></td><td>{l.address}</td><td>Rs {l.priceHour ?? '-'}</td>
               <td><Badge value={l.status} />{l.rejectionReason && <div className="muted small">{l.rejectionReason}</div>}</td>
               <td className="actions">
-                {l.status !== 'approved' && <button className="btn" onClick={() => decide(l, 'approved')}>Approve</button>}
+                {l.status !== 'approved' && <button className="btn" disabled={l.hostKyc !== 'verified'} title={l.hostKyc !== 'verified' ? 'Verify the host ID first (ID checks tab)' : ''} onClick={() => decide(l, 'approved')}>Approve</button>}
                 {l.status !== 'rejected' && <button className="btn ghost" onClick={() => decide(l, 'rejected')}>Reject</button>}
               </td>
             </tr>

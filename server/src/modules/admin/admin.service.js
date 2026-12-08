@@ -30,15 +30,16 @@ const audit = (client, adminId, action, entity, entityId, meta = {}) =>
     [adminId, action, entity, entityId, meta]);
 
 export async function stats() {
-  const [users, listings, bookings, revenue] = await Promise.all([
+  const [users, listings, bookings, revenue, kycPending] = await Promise.all([
     query(`SELECT count(*)::int total, count(*) FILTER (WHERE 'host' = ANY(roles))::int hosts,
                   count(*) FILTER (WHERE status = 'blocked')::int blocked FROM users`),
     query(`SELECT status, count(*)::int n FROM listings GROUP BY status`),
     query(`SELECT status, count(*)::int n FROM bookings GROUP BY status`),
     query(`SELECT COALESCE(sum(amount), 0) total FROM payments WHERE status = 'captured'`),
+    query(`SELECT count(*)::int AS n FROM kyc_submissions WHERE status = 'pending'`),
   ]);
   const toMap = (rows) => Object.fromEntries(rows.map((r) => [r.status, r.n]));
-  return { users: users.rows[0], listings: toMap(listings.rows), bookings: toMap(bookings.rows), revenue: revenue.rows[0].total };
+  return { users: users.rows[0], listings: toMap(listings.rows), bookings: toMap(bookings.rows), revenue: revenue.rows[0].total, kycPending: kycPending.rows[0].n };
 }
 
 export const listUsers = ({ search, role, status, ...pg }) =>
@@ -71,7 +72,7 @@ export const listListings = ({ status, search, ...pg }) =>
     `SELECT l.id, l.title, l.address, l.status, l.price_hour AS "priceHour", l.price_day AS "priceDay",
             l.amenities, l.rejection_reason AS "rejectionReason", l.created_at AS "createdAt",
             ST_Y(l.location::geometry) AS lat, ST_X(l.location::geometry) AS lng,
-            u.name AS "hostName", u.phone AS "hostPhone"`,
+            u.name AS "hostName", u.phone AS "hostPhone", u.kyc_status AS "hostKyc"`,
     'FROM listings l JOIN users u ON u.id = l.host_id',
     [['l.status = ?', status], ['(l.title ILIKE ? OR l.address ILIKE ?)', search]],
     pg, 'l.created_at DESC',
@@ -79,6 +80,12 @@ export const listListings = ({ status, search, ...pg }) =>
 
 export async function setListingStatus(adminId, listingId, { status, reason }) {
   return withTransaction(async (client) => {
+    if (status === 'approved') {
+      const { rows: [h] } = await client.query(
+        'SELECT u.kyc_status FROM listings l JOIN users u ON u.id = l.host_id WHERE l.id = $1', [listingId]);
+      if (!h) throw ApiError.notFound('Listing not found');
+      if (h.kyc_status !== 'verified') throw ApiError.badRequest("Verify the host's ID proof before approving this listing", { code: 'HOST_NOT_VERIFIED' });
+    }
     const { rows: [l] } = await client.query(
       `UPDATE listings SET status = $2, rejection_reason = $3 WHERE id = $1 RETURNING id, title, status, rejection_reason AS "rejectionReason"`,
       [listingId, status, status === 'rejected' ? reason : null],
@@ -101,7 +108,7 @@ export const listBookings = ({ status, ...pg }) =>
 export const listPayouts = ({ status, ...pg }) =>
   paged(
     `SELECT po.id, po.amount, po.status, po.reference, po.paid_at AS "paidAt", po.created_at AS "createdAt",
-            u.name AS "hostName", u.phone AS "hostPhone", l.title AS "listingTitle", b.end_ts AS "endTs"`,
+            u.name AS "hostName", u.phone AS "hostPhone", u.kyc_status AS "hostKyc", l.title AS "listingTitle", b.end_ts AS "endTs"`,
     'FROM payouts po JOIN users u ON u.id = po.host_id JOIN bookings b ON b.id = po.booking_id JOIN listings l ON l.id = b.listing_id',
     [['po.status = ?', status]],
     pg, 'po.created_at DESC',
@@ -124,4 +131,42 @@ export async function setPayoutStatus(adminId, payoutId, { status, reference }) 
   });
   if (status === 'paid') notifyUser(result.hostId, `ParkShare: payout of Rs ${result.amount} has been sent to you.`);
   return result;
+}
+
+// ---- Host ID verification (KYC) ---------------------------------------------------------------
+export const listKyc = ({ status, ...pg }) =>
+  paged(
+    `SELECT s.id, s.user_id AS "userId", s.doc_type AS "docType", s.id_last4 AS "idLast4", s.full_name AS "fullName",
+            s.mime, s.size, s.status, s.rejection_reason AS "rejectionReason", s.created_at AS "submittedAt",
+            u.name AS "userName", u.phone AS "userPhone"`,
+    'FROM kyc_submissions s JOIN users u ON u.id = s.user_id',
+    [['s.status = ?', status]],
+    pg, 's.created_at DESC',
+  );
+
+// Returns the private document. Every view is written to the audit log.
+export async function getKycDocument(adminId, id) {
+  const { rows: [d] } = await query('SELECT mime, data, user_id FROM kyc_submissions WHERE id = $1', [id]);
+  if (!d) throw ApiError.notFound('Document not found');
+  await query(`INSERT INTO admin_audit_logs (admin_id, action, entity, entity_id, meta) VALUES ($1, 'kyc.viewed', 'kyc', $2, $3)`,
+    [adminId, id, { userId: d.user_id }]);
+  return d;
+}
+
+export async function reviewKyc(adminId, id, { status, reason }) {
+  const r = await withTransaction(async (client) => {
+    const { rows: [s] } = await client.query('SELECT id, user_id, status FROM kyc_submissions WHERE id = $1 FOR UPDATE', [id]);
+    if (!s) throw ApiError.notFound('Submission not found');
+    if (s.status !== 'pending') throw ApiError.badRequest(`This submission is already ${s.status}`);
+    await client.query(
+      `UPDATE kyc_submissions SET status = $2, rejection_reason = $3, reviewed_by = $4, reviewed_at = now() WHERE id = $1`,
+      [id, status, status === 'rejected' ? reason : null, adminId]);
+    await client.query('UPDATE users SET kyc_status = $2 WHERE id = $1', [s.user_id, status === 'approved' ? 'verified' : 'rejected']);
+    await audit(client, adminId, `kyc.${status}`, 'kyc', id, { userId: s.user_id, reason });
+    return { id, userId: s.user_id, status };
+  });
+  notifyUser(r.userId, status === 'approved'
+    ? 'ParkShare: your ID has been verified. Your listings can now go live.'
+    : `ParkShare: your ID was rejected (${reason}). Please upload it again.`);
+  return r;
 }

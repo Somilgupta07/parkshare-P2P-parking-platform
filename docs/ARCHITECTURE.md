@@ -43,6 +43,7 @@ erDiagram
   BOOKINGS ||--o| PAYOUTS : settles
   BOOKINGS ||--o| REVIEWS : reviewed_in
   USERS ||--o{ ADMIN_AUDIT_LOGS : performs
+  USERS ||--o{ KYC_SUBMISSIONS : submits
   USERS { uuid id PK
           text phone UK
           text name
@@ -68,6 +69,12 @@ erDiagram
              uuid booking_id FK
              text razorpay_order_id UK
              text status }
+  KYC_SUBMISSIONS { uuid id PK
+                    uuid user_id FK
+                    text doc_type
+                    text id_last4
+                    bytea data
+                    text status }
   PAYOUTS { uuid id PK
             uuid host_id FK
             uuid booking_id FK
@@ -136,6 +143,8 @@ stateDiagram-v2
 | Blocked users flagged in Redis | A block applies immediately, not after the access token expires |
 | Opening hours evaluated in the listing timezone | Hours mean the same thing for everyone, regardless of server time |
 | Payouts as a ledger with manual transfer | Honest and auditable; automatic transfers (Razorpay Route) can be added later |
+| Host ID verification before going live | Protects guests; listings stay hidden until an admin verifies the host's government ID |
+| ID documents stored privately in the database, last 4 digits only | Not reachable by any public URL, minimal personal data kept, every admin view is audit-logged |
 | One slot per listing | Matches the database constraint; hosts with several spaces create several listings |
 
 ## 6. Security summary
@@ -145,3 +154,4 @@ stateDiagram-v2
 - Zod validation on every input; parameterized SQL everywhere; Helmet; CORS allow-list; rate limiting.
 - Razorpay signatures verified (checkout and webhook); QR tokens are HMAC-signed.
 - Uploads restricted to JPG, PNG and WebP up to 5 MB; Admin actions are written to an audit log.
+- ID documents: private storage, admin-only access, file type verified from content, `no-store` caching, views logged.

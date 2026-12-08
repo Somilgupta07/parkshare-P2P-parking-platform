@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api, errMsg } from '../../api/client.js';
 import { MapPicker } from '../../components/Maps.jsx';
 import { AMENITIES, DAYS, assetUrl } from '../../lib.js';
@@ -20,6 +20,9 @@ export default function ListingForm() {
   const [error, setError] = useState('');
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
+  const [kyc, setKyc] = useState(null);
+
+  useEffect(() => { if (!editing) api.get('/kyc/me').then((r) => setKyc(r.data.data)).catch(() => {}); }, [editing]);
 
   useEffect(() => {
     if (!editing) return;
@@ -63,6 +66,16 @@ export default function ListingForm() {
     const rules = week.flatMap((d, i) => (d.enabled ? [{ dayOfWeek: i, openTime: d.open, closeTime: d.close }] : []));
     try { await api.put(`/listings/${id}/availability`, { rules, blackoutDates: blackouts }); setMsg('Availability saved.'); } catch (err) { setError(errMsg(err)); }
   };
+
+  if (!editing && kyc && ['none', 'rejected'].includes(kyc.status)) {
+    return (
+      <div className="card narrow wide">
+        <h2>ID proof required</h2>
+        <p>Before you can list a parking space you need to submit a government ID for verification.</p>
+        <Link className="btn" to="/host/verify">Submit ID proof</Link>
+      </div>
+    );
+  }
 
   return (
     <div className="card formcard">

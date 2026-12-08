@@ -33,12 +33,12 @@ export default function AdminUsers() {
       </div>
       {error && <p className="error">{error}</p>}
       <table>
-        <thead><tr><th>Name</th><th>Phone</th><th>Roles</th><th>Status</th><th>Joined</th><th /></tr></thead>
+        <thead><tr><th>Name</th><th>Phone</th><th>Roles</th><th>ID</th><th>Status</th><th>Joined</th><th /></tr></thead>
         <tbody>
           {rows.map((u) => (
             <tr key={u.id}>
               <td>{u.name || '-'}</td><td>{u.phone}</td><td>{u.roles.join(', ')}</td>
-              <td><Badge value={u.status} /></td><td>{new Date(u.createdAt).toLocaleDateString()}</td>
+              <td>{u.roles.includes('host') ? <Badge value={u.kycStatus === 'none' ? 'no ID' : u.kycStatus} /> : '-'}</td><td><Badge value={u.status} /></td><td>{new Date(u.createdAt).toLocaleDateString()}</td>
               <td>{u.id !== me.id && <button className="btn ghost" onClick={() => toggle(u)}>{u.status === 'blocked' ? 'Unblock' : 'Block'}</button>}</td>
             </tr>
           ))}

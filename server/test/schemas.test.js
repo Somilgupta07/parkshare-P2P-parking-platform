@@ -50,3 +50,16 @@ test('auth: phone must be E.164 and OTP 6 digits; role defaults to seeker', () =
   assert.equal(verifyOtpSchema.parse({ phone: '+919876543210', otp: '123456' }).role, 'seeker');
   assert.throws(() => verifyOtpSchema.parse({ phone: '+919876543210', otp: '123456', role: 'admin' }));
 });
+
+import { reviewKycSchema, submitKycSchema } from '../src/modules/kyc/kyc.schema.js';
+
+test('kyc: only the last 4 characters of the ID number are accepted', () => {
+  assert.throws(() => submitKycSchema.parse({ docType: 'aadhaar', fullName: 'Asha Rao', idLast4: '123456789012' }));
+  assert.throws(() => submitKycSchema.parse({ docType: 'library_card', fullName: 'Asha Rao', idLast4: '1234' }));
+  assert.equal(submitKycSchema.parse({ docType: 'pan', fullName: 'Asha Rao', idLast4: '234F' }).idLast4, '234F');
+});
+
+test('kyc review: a rejection needs a reason', () => {
+  assert.throws(() => reviewKycSchema.parse({ status: 'rejected' }));
+  assert.equal(reviewKycSchema.parse({ status: 'approved' }).status, 'approved');
+});

@@ -89,3 +89,15 @@ Object.assign(openapi.paths, {
     requestBody: body({ status: { type: 'string', enum: ['processing', 'paid', 'failed'] }, reference: { type: 'string', description: 'UPI / bank transfer reference' } }, ['status']), responses: { 200: ok } } },
   '/host/payouts': { get: { tags: ['Host'], summary: 'My payouts', security: secured, parameters: [...page], responses: { 200: ok } } },
 });
+
+Object.assign(openapi.paths, {
+  '/kyc/me': { get: { tags: ['ID verification'], summary: 'My ID verification status (host)', security: secured, responses: { 200: ok } } },
+  '/kyc': { post: { tags: ['ID verification'], summary: 'Submit ID proof (multipart: docType, fullName, idLast4, document file JPG/PNG/WebP/PDF max 3 MB). Required before listing', security: secured,
+    requestBody: { required: true, content: { 'multipart/form-data': { schema: { type: 'object', required: ['docType', 'fullName', 'idLast4', 'document'], properties: {
+      docType: { type: 'string', enum: ['aadhaar', 'pan', 'driving_license', 'voter_id', 'passport'] }, fullName: { type: 'string' },
+      idLast4: { type: 'string', description: 'Last 4 characters of the ID number only' }, document: { type: 'string', format: 'binary' } } } } } }, responses: { 201: ok, 409: { description: 'Already pending or verified' } } } },
+  '/admin/kyc': { get: { tags: ['Admin'], summary: 'ID verification queue', security: secured, parameters: [...page, q('status', { enum: ['pending', 'approved', 'rejected'] })], responses: { 200: ok } } },
+  '/admin/kyc/{id}/document': { get: { tags: ['Admin'], summary: 'View the private ID document (audit-logged)', security: secured, parameters: [lid], responses: { 200: { description: 'Image or PDF' } } } },
+  '/admin/kyc/{id}': { patch: { tags: ['Admin'], summary: 'Approve or reject an ID (reason required to reject)', security: secured, parameters: [lid],
+    requestBody: body({ status: { type: 'string', enum: ['approved', 'rejected'] }, reason: { type: 'string' } }, ['status']), responses: { 200: ok } } },
+});

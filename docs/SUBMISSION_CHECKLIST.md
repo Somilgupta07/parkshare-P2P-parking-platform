@@ -17,7 +17,7 @@
 4. Live link, if deployed.
 
 ## 3 minute demo script
-1. Host adds a parking space (map pin, photo, hours). Admin approves it.
+1. Host submits an ID proof, admin verifies it. Host adds a parking space (map pin, photo, hours). Admin approves it.
 2. Seeker searches on the map, opens the spot, reserves a slot.
 3. Pay (test mode), show the QR code.
 4. Host checks the guest in (scan or type), completes the booking.
@@ -34,4 +34,5 @@
 | What if someone pays after the hold expires? | The system refunds it automatically. |
 | How is login secured? | OTP hashed in Redis with limits, short JWT, rotating refresh token in an httpOnly cookie, role checks. |
 | How would it scale? | Stateless API behind a load balancer, read replicas, Redis cache, and splitting modules into services if needed. |
+| How do you verify hosts? | Hosts upload a government ID (only the last 4 digits are stored). It is kept privately, an admin reviews it, and no listing can be approved until the host is verified. |
 | What is not automated? | Transferring money to hosts: payouts are tracked and an admin marks them paid; Razorpay Route can automate it. |

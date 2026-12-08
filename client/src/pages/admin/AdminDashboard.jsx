@@ -16,6 +16,7 @@ export default function AdminDashboard() {
       <Stat label="Users" value={s.users.total} />
       <Stat label="Hosts" value={s.users.hosts} />
       <Stat label="Blocked users" value={s.users.blocked} />
+      <Stat label="ID checks pending" value={s.kycPending} />
       <Stat label="Listings pending" value={s.listings.pending} />
       <Stat label="Listings approved" value={s.listings.approved} />
       <Stat label="Bookings confirmed" value={s.bookings.CONFIRMED} />
